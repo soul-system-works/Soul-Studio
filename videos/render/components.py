@@ -491,7 +491,7 @@ def _mark(x: float, y: float, label, color) -> VGroup:
 
 
 def thread(scene, duration, marks=(), y=0.0, width=None, color=None,
-           label=None) -> Lifeline:
+           label=None, x_left=None) -> Lifeline:
     """Draw a session lifeline left-to-right, dropping labelled marks as it goes.
 
     The spine of every "a session runs, things happen in it, then it ends" beat.
@@ -503,6 +503,11 @@ def thread(scene, duration, marks=(), y=0.0, width=None, color=None,
         y         vertical offset from frame centre, in Manim units.
         width     defaults to the safe column, and is clamped to it.
         label     optional caption at the left end (drawn instantly, 0 frames).
+        x_left    optional absolute x where the assembly's left edge sits
+                  (Manim units). Default keeps the historical behaviour: the
+                  assembly is centred. A thread that must STOP mid-lane, or
+                  START where another stopped — the handoff/resume shape —
+                  needs its x pinned, not centred.
 
     Returns a Lifeline; call .end(scene, seconds) to fade it. Consumes exactly
     frames_for(duration) frames.
@@ -518,7 +523,15 @@ def thread(scene, duration, marks=(), y=0.0, width=None, color=None,
     if label:
         caption = _serif(str(label), theme.SIZE_MARK, theme.MUTED)
         reserved = caption.width + theme.MARK_GAP * 2
-    avail = max_w - reserved
+    if x_left is not None:
+        x_left = float(x_left)
+        if x_left < -max_w / 2 - 1e-6:
+            raise ValueError(f"thread: x_left {x_left:.2f} sits left of the "
+                             f"safe column ({-max_w / 2:.2f})")
+        # Pinned: only the run from x_left to the column's right edge is usable.
+        avail = max_w / 2 - x_left - reserved
+    else:
+        avail = max_w - reserved
     if avail <= 0:
         raise ValueError(f"thread: label {label!r} alone fills the safe column "
                          f"({max_w:.2f} units) — shorten it")
@@ -542,7 +555,8 @@ def thread(scene, duration, marks=(), y=0.0, width=None, color=None,
             f"thread: {duration}s ({total_f} frames) cannot hold {len(marks)} "
             f"marks at MARK_POP ({theme.MARK_POP}s = {pop_f} frames) plus a draw")
 
-    left = -(reserved + width) / 2.0 + reserved
+    left = x_left + reserved if x_left is not None \
+        else -(reserved + width) / 2.0 + reserved
     fractions = [0.0] + [m["at"] for m in marks] + [1.0]
     # Segment boundaries are laid out on the frame grid FIRST, then made
     # monotone, so the frames always sum back to draw_f no matter how the marks

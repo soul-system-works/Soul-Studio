@@ -225,7 +225,7 @@ failure. What lint then checks:
 | rule | verdict | what it holds |
 | --- | --- | --- |
 | F2 | fail | every text window >= `max(PER_TEXT_FLOOR, WORD_RATE x weighted words)` — a scene can meet its aggregate minimum while starving one line |
-| F3 | warn | a window more than `HOLD_CEILING_SLACK` past its read time reads as stalled (also applied to any explicit `hold:` on a standard scene) |
+| F3 | warn | a window more than `HOLD_CEILING_SLACK` past its read time reads as stalled (also applied to any explicit `hold:` on a standard scene). Ambient text is exempt: an event that persists to the scene's end is scenery, not a held statement |
 | F15 | fail | nothing else may *enter* inside a line's read window. Two escapes: an identical `at` is a composite reveal, and `with: "<that line>"` declares motion the line itself describes |
 | F5 | fail | between two successive lines, either butt-join (within one frame) or leave `TEXT_GAP_MIN`; the sliver in between reads jerky |
 | F16 | fail / warn | concurrent movers — a text event counts for `ENTER_WINDOW`, motion for its whole span — over `MAX_MOVERS` fails, at `MAX_MOVERS` warns |
