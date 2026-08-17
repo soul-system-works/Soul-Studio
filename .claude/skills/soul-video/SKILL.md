@@ -99,7 +99,18 @@ THERE, never from a copy (Q23).
    timing is unchecked timing; the pilot predates the field and is exempt.
 4. Lint it: `~/.cache/soul-video/venv/bin/python videos/render/lint.py
    <storyboard>`. Fix failures before presenting.
-5. **Render a draft and show it with the lint report** — the Body watches
+5. **Look at the frames YOURSELF before the Body does.** Render, extract one
+   frame per beat (`ffmpeg -ss <t> ... -frames:v 1`), build a contact sheet
+   (`render_check.py sheet`), and READ it — then zoom (full-res crops) on
+   anything doubtful. Judge composition like a reviewer: does anything
+   overlap, crowd, float unexplained, sit off-balance, or persist after its
+   job is done? Fix and re-render until the sheet reads clean. Numeric
+   validators check integrity; they cannot see layout — only eyes can
+   (2026-08-17: three draft rounds shipped layout defects the lint suite
+   passed, because no one looked). Ground layout in MEASURED geometry
+   (`safe_size()`, actual text widths via a probe run), never guessed
+   fractions.
+6. **Render a draft and show it with the lint report** — the Body watches
    the draft; that is the gate-2 review surface (a render costs ~1 minute).
    Hold for the Body.
 
