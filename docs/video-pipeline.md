@@ -36,7 +36,7 @@ Settled during alignment; do not relitigate without new evidence.
 | Q5 | Pilot = soul-capture | Core act of the system; strongest artifact-diff demo |
 | Q6 | 16:9 only; components kept center-safe | 9:16 later is a re-layout, not a re-author |
 | Q7 | No music for the pilot; CC0-only if ever added | One less licensing surface; zero effect on the gates |
-| Q8 | Anonymization: human gate + gitignored local denylist linter | SOUL-169/175: real names must never reach a public surface — including a committed lint list |
+| Q8 | Anonymization: human gate + gitignored local denylist linter. *Amended 2026-08-17 (Soul-Studio): the Body chose to run this repo with NO local denylist file — the pre-commit human review (case-insensitive, every committed surface) is the check here, and lint's "anonymisation unchecked" warning is expected noise, not a defect to fix* | SOUL-169/175: real names must never reach a public surface — including a committed lint list |
 | Q9 | Theme tokens codified from `architecture.svg` (soft anchor — may evolve) | The one existing branded artifact; the tokens file becomes the identity |
 | Q10 | Five skill videos + intro + philosophy; overviews written last | Hardest scripts benefit from having done every individual skill first |
 | Q11 | Staleness check is a local `tools/` script; no CI | Repo has zero CI; release cadence is manual (branch-per-release); revisit only when rendering is proven |
@@ -52,6 +52,10 @@ Settled during alignment; do not relitigate without new evidence.
 | Q21 | Modes restored as the **three-door list beat 3 resolves into** (draft2 rev): after the capture lands and the thread dies, the ideas.md card — stamp still on it — glides up to dock beside `idea`, and witness/finding land with their own store cards (witness.md, findings/). Three benefit-first lines, tokens lit, text left-aligned. The inheritance tail (third thread, feed-forward, "The next session starts knowing it.") is cut. *Superseded by Q22 for the pilot's staging; the benefit-first lines and lit tokens carry over* | Body at the dark-draft watch: the video covered idea alone; witness/finding never reached the screen. Draft2 note: skip the tail, dock the record beside its mode — the list is made of the world, not shown after it. Lives inside the survival scene because a scene boundary would clear the live card |
 | Q22 | **Capture-syntax rail sequence** (Body restructure spec after the draft3 watch): mortality's line reframed to imminent tense and landed BEFORE the death; the mid-video is `/soul-capture <tag>` as a top-left heading, the three tag lines beneath it, the three stores pinned in a right-hand rail (active lit, others dimmed, never animated out), and three IDENTICAL per-tag beats — light the row, show a real example (ID chip + one line), send the chip home as a stamp, dim back. Close = the contrast: rail relights, teaching surface evaporates, "These survive the session. / Everything else is gone.", self-fade. Cut with it: the terminal replay (Q2's frozen capture stays committed but is no longer rendered), the second/third threads, the card glide, and the rule beat — the triage imperative survives as the outro line. Examples are real record entries (SOUL-I056 / SOUL-176 / SOUL-F038), abbreviated, never invented. *Draft4 notes (2026-08-17): +1s read per tag beat; example description stacked BELOW its chip (block grows down, never toward the rail; two-line cap); at the close the three stores glide — stamps riding — into a horizontal row beneath "Everything else is gone." (the survivors step forward); exit break to the outro tightened ~0.8s. Runtime ~42s* | Body's spec verbatim ("this is better but not done"), 2026-08-17: the pattern of three identical beats against a pinned rail teaches the instrument's SHAPE — one command, three doors, everything landing somewhere findable — where the walkthrough taught one door deeply. One scene by necessity: a scene boundary clears the pinned rail |
 | Q23 | **Own repository (Soul-Studio), fresh history** (2026-08-17): the pipeline + all video sources split out of Soul-System; Soul-System main never carried them. **No submodule in either direction** — sibling checkouts; cross-repo inputs use the `upstream:` prefix, resolved against `SOUL_UPSTREAM_ROOT` (default `../Soul-System`) and content-hashed into the manifest under their prefixed key. Video sources live under `videos/<source-project>/<video-id>/` — namespaced by source project so other repos' skills can be tracked without restructuring (Body, at the split) | Body at pilot completion: Soul-System main is the public plugin distribution channel — installs clone the whole repo (Q3) and the studio is maintainer tooling no installer needs. A repo boundary is a structural fence where the interim no-merge order was only disciplinary; splitting while the branch was unmerged cost nothing, where splitting later would mean public-history surgery (the SOUL-169/175 class). Submodule rejected: it models a build dependency that does not exist and pins a whole-repo SHA a human must bump (the F061 seam-rot class) — the manifest's per-file content hashes are the mechanical check |
+| Q24 | **Goal: one-shot authoring; craft rules become checkable, not prose** (2026-08-17 grill): the pilot's multi-draft rework is attacked by a research pass on short-form explainer craft (pacing, beats, layering) whose findings are encoded as rules the authoring skill applies and `lint.py` verifies where mechanically checkable — grounded in what actually caused pilot rework (Q14–Q22), not a generic survey | Body: these videos are simple enough that a right process should one-shot or come very close; prose guidance is what we had, and it took multiple rounds. Draft-watch gates stay, but should confirm rather than discover |
+| Q25 | **Outsider scope for v1 = docs + entry point only** (2026-08-17 grill): a fresh clone can render our videos and author new ones by following the README and one documented command; outsider-specific features (theme-gen skill, arbitrary-SKILL.md robustness) are deferred until the pipeline one-shots our own remaining videos. Layout stands as Q23 — the draft's `skills/<repo>/` restructure is rejected (collides with `.claude/skills/` semantics) | Body at the migration-draft review: generality as a driver is the scope-creep engine; proving one-shot on our own six remaining videos forces the generality that matters, and polish lands once the pipeline has earned it |
+| Q26 | **Interview stage (pre-script), gate 1 unchanged** (2026-08-17 grill): `/soul-video` gains a stage before script-writing that auto-answers what the source SKILL.md already states (purpose, when-to-use, when-NOT) and interviews the Body only on the gaps; its output is a brief the script consumes. Not a standalone skill; not a replacement for gate 1 | Body: emphasis errors discovered at the draft watch are rounds that a structured front-loaded Q&A can absorb; the human read of the actual words that ship (gate 1) is kept because the brief constrains content, not wording |
+| Q27 | **Theme resolves by cascade: default → source-repo → video** (2026-08-17 grill): `theme.py` becomes a loader — the Soul luminous-dark tokens are the default; a source-repo folder may carry an override applying to all its videos, and a single video may override further. Override file content is hashed into the manifest so a theme edit marks exactly its videos RENDER-STALE; the `FONTCONFIG_FILE` side effect stays in the loader. No theme-generation skill yet — the cascade is the seam one would plug into | Body pushback on deferring theme work entirely: the structure must support a general default OR a project/skill-level override even though the generator skill itself is deferred (Q25); full cascade chosen over repo-only for flexibility, accepting the per-video drift risk |
 
 ---
 
@@ -97,16 +101,17 @@ videos/
     lint.py                #   schema + timing + denylist checks; upstream: inputs
     setup.py               #   one-time: venv deps + pinned font fetch
     timing.py              #   THE timing constants (see below)
-    theme.py               #   tokens from architecture.svg; THEME_VERSION and
-    #                          UPSTREAM_ROOT (SOUL_UPSTREAM_ROOT env) live here
+    theme.py               #   DEFAULT tokens + the override cascade; also
+    #                          THEME_VERSION and UPSTREAM_ROOT (SOUL_UPSTREAM_ROOT)
     components.py          #   one Manim component per scene type
     requirements.txt       #   exact-pinned (==) for deterministic renders
   manifest.json            # staleness manifest, written by render.py
   soul-system/             # one directory per SOURCE PROJECT...
+    theme.yaml             #   optional — restyles every video below (Q27)
     soul-capture/          #   ...one per video: script.md (gate 1),
-    handoff-resume/        #   storyboard.yaml (gate 2), custom scene
-    intro/                 #   modules, captures/ (frozen text of real runs)
-    philosophy/
+    handoff-resume/        #   storyboard.yaml (gate 2), custom scene modules,
+    intro/                 #   captures/ (frozen text of real runs), and an
+    philosophy/            #   optional theme.yaml for this video alone
   out/                     # gitignored — rendered mp4s land here
 
 tools/
@@ -174,9 +179,64 @@ on-screen string, so lint can denylist-scan it and enforce the read-rate
 minimum against the declared duration). The builder receives the shared
 theme/components, must be deterministic pure code, and is reviewed at gate 2
 like any other source. Motion patterns that recur across videos graduate into
-the shared `components.py` as declarative primitives.
+the shared `components.py` as declarative primitives. Two builder habits the
+linter reads out of the AST and refuses: a `Create(...)` or `LaggedStart(...)`
+with no explicit `lag_ratio=` (the three Manim stagger defaults disagree — Q19),
+and two animations of the same mobject in one `play()` (documented by Manim as
+most likely not working).
 Overview storyboards may add `chapter: "<name>"` to a scene; the renderer
 emits ffmpeg chapter metadata at each chapter boundary.
+
+A custom scene may also carry an optional `timeline:` — the WHEN to `text:`'s
+WHAT. It is the only way the linter can see inside a beat, so the per-element
+craft rules (Q24, sourced in `docs/research/short-form-explainer-craft.md`)
+have something to check. Additive: the schema stays 1, a scene without one
+lints exactly as before, and nothing in it reaches the renderer — every rule
+below fails, warns, or passes, and none of them moves a frame.
+
+```yaml
+  - id: capture
+    type: custom
+    module: scenes.py
+    name: capture
+    duration: 12.0
+    text:
+      - "The record"
+      - "outlives the session."
+    timeline:
+      - text: "The record"     # exactly one of text: or label:
+        at: 0.0                # required, seconds from the scene's start
+        until: 2.0             # optional; default = the scene's duration
+        emphasis: "record"     # optional, text events only; a substring of text
+      - label: "thread draws"  # a named motion event
+        at: 0.4
+        until: 2.0
+        with: "The record"     # another event's text: or label:, exactly
+      - text: "outlives the session."
+        at: 2.0                # butt-joined to the line before it
+        until: 4.5
+```
+
+`at` sits in `0..duration`; `until` must be after `at` and no later than
+`duration`. A `text:` event names one of the scene's declared strings character
+for character; declared strings no event mentions draw a warning, not a
+failure. What lint then checks:
+
+| rule | verdict | what it holds |
+| --- | --- | --- |
+| F2 | fail | every text window >= `max(PER_TEXT_FLOOR, WORD_RATE x weighted words)` — a scene can meet its aggregate minimum while starving one line |
+| F3 | warn | a window more than `HOLD_CEILING_SLACK` past its read time reads as stalled (also applied to any explicit `hold:` on a standard scene) |
+| F15 | fail | nothing else may *enter* inside a line's read window. Two escapes: an identical `at` is a composite reveal, and `with: "<that line>"` declares motion the line itself describes |
+| F5 | fail | between two successive lines, either butt-join (within one frame) or leave `TEXT_GAP_MIN`; the sliver in between reads jerky |
+| F16 | fail / warn | concurrent movers — a text event counts for `ENTER_WINDOW`, motion for its whole span — over `MAX_MOVERS` fails, at `MAX_MOVERS` warns |
+| F11 | fail | two `emphasis:` spans may not overlap: one lit term at a time |
+
+The custom-scene read-rate minimum counts **weighted** words (F7): a token
+carrying `/`, `_`, a backtick, or an internal dot counts
+`HEAVY_TOKEN_WEIGHT` — `witness.md` reads slower than one word of prose.
+Standard scenes keep the plain count on purpose. Reweighting them would re-time
+renders that have already shipped, while a custom `duration:` is a number an
+author typed, so a raised floor there can only fail lint.
 
 Reserved, ignored by the v1 renderer: `narration:` (see voiceover section).
 
@@ -199,11 +259,64 @@ MAX_CODE_LINES  = 12     # per code/terminal scene
 WARN_SKILL      = 40.0   # s — lint warning; the Q16 target
 BUDGET_SKILL    = 60.0   # s — hard lint failure
 BUDGET_OVERVIEW = 180.0  # s — hard lint failure
+
+# Per-element (Q24) — what happens INSIDE one scene; see `timeline:` above
+PER_TEXT_FLOOR     = 5/6 # s — Netflix TTSG minimum per text event
+TEXT_GAP_MIN       = 1.0 # s — BBC §4.5: gaps under 1s read jerky
+HOLD_CEILING_SLACK = 2.5 # s past read time before a hold reads stalled
+ENTER_WINDOW       = 1.0 # s an element counts as "newly appearing"
+MAX_MOVERS         = 4   # concurrent movers — Pylyshyn multiple-object tracking
+HEAVY_TOKEN_WEIGHT = 2   # words a code-ish token counts as
 ```
 
 A storyboard over budget fails lint. The fix is cutting scenes — holds never
 shrink below the computed minimum (settled in the brief; the linter makes it
 mechanical).
+
+---
+
+## Theme tokens and the override cascade
+
+`theme.py` holds the visual identity — palette, glow treatment, panel and card
+tokens — and resolves it in three rungs (Q27):
+
+```
+default (theme.py)  ->  videos/<project>/theme.yaml  ->  videos/<project>/<video>/theme.yaml
+```
+
+Each rung is a flat YAML mapping of `TOKEN: value`; later wins per key, and a
+missing file is a no-op. The rungs are resolved **relative to the storyboard**
+— `<storyboard-dir>/theme.yaml` and `<storyboard-dir>/../theme.yaml` — which in
+the canonical layout above IS the video level and the source-project level; a
+storyboard parked anywhere else carries its cascade with it rather than
+reaching back to `videos/`. The middle rung restyles every video a source
+project holds, the last one restyles a single video. `lint.py` and `render.py` both
+apply the cascade before anything reads a token, and every apply starts from the
+defaults — so deleting an override reverts the token rather than leaving the
+last render's value behind.
+
+```yaml
+# videos/<project>/theme.yaml — this project's videos run warmer
+GROUND: "#201008"
+GLOW_LAYERS: 6
+```
+
+Only tokens in `theme.OVERRIDABLE` may be named. That set is the colours and the
+purely-visual scalars; `RESOLUTION`, `FPS`, `REVEAL_STEP`, the type scale, the
+layout fractions, the motion geometry and the font machinery are **not** in it,
+because the linter computes the plan against them and a restyle must never move
+a frame. An unknown token, a locked one, or a colour that is not `#rrggbb`
+**fails lint** with a one-line message — a theme typo is a defect, not a silent
+no-op. Two things to know when writing one: tokens defined from other tokens
+(`PANEL_RIM`, `CODE_PANEL`, `CARD_FILL`) hold a copy, so overriding `GROUND_LIFT`
+does not carry into `CODE_PANEL` — name each one you mean; and the override
+files are denylist-scanned like every other authored surface.
+
+Each applied file is hashed into the video's manifest entry under its
+repo-relative key, so editing one marks exactly the videos it styles
+RENDER-STALE. `THEME_VERSION` stays the coarse lever for the defaults
+themselves. There is no theme-generation skill yet — the cascade is the seam one
+would plug into.
 
 ---
 
