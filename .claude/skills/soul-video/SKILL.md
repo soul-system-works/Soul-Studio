@@ -1,6 +1,6 @@
 ---
 name: soul-video
-description: Operate the explainer-video pipeline in one of four modes — script (SKILL.md → script.md draft, Body-gated), storyboard (script.md → storyboard.yaml, linted, Body-gated), render (pure-code wrapper, no LLM), status (staleness report). The mode token is the first arg. Spec and schema live in docs/video-pipeline.md. Body-invoked only.
+description: Operate the explainer-video pipeline in one of four modes — script (interview brief + sources → brief.md + script.md draft, Body-gated), storyboard (script.md → storyboard.yaml, linted, Body-gated), render (pure-code wrapper, no LLM), status (staleness report). The mode token is the first arg. Spec and schema live in docs/video-pipeline.md. Body-invoked only.
 disable-model-invocation: true
 ---
 
@@ -39,7 +39,22 @@ THERE, never from a copy (Q23).
 
 1. Read `docs/video-pipeline.md`, then read **all** of the video's declared
    source inputs in full (for a skill video: that skill's `SKILL.md`).
-2. Draft `<source-dir>/script.md`:
+2. Read `craft-rules.md` (this directory) — apply its script-stage rules while
+   writing beats, not after: mission per beat, pretrain the shape, one idea
+   per ~6–10 s beat, identical beats for step-wise content, and for every beat
+   an answer to *what moves from where to where, and why* — a beat with no
+   answer is a static plus a signal, not an animation.
+3. **The brief** (ledger Q26 — the interview stage). If `<source-dir>/brief.md`
+   exists and is committed, read it and move on. Otherwise draft it from the
+   sources — mission (Q1: help a developer decide whether to adopt), what the
+   skill is for, when someone reaches for it, **when they would not** (the
+   boundary), the one thing the viewer must remember, and demo/capture
+   candidates. Auto-answer everything the sources actually state; then **ask
+   the Body only the gaps** — especially the when-not boundary, which
+   SKILL.mds understate. Fold the answers in: the Body's answers are
+   unguessable, so the brief is a committed artifact, not session memory.
+4. Draft `<source-dir>/script.md` — every beat's Intent line must trace to a
+   line of the brief (a beat with no brief line is presumptively cut):
 
    ```markdown
    # Script — <video-id>
@@ -53,13 +68,15 @@ THERE, never from a copy (Q23).
    ...more beats...
 
    Captures needed at storyboard stage: <real runs to collect, or "none">
-   Estimated runtime: ~<n>s (BASE_HOLD + WORD_RATE × words, per timing.py)
+   Estimated runtime: ~<n>s (BASE_HOLD + WORD_RATE × words, per timing.py;
+   count code-ish tokens — paths, commands, filenames — double)
    ```
 
-3. Skill format: aim for 5–8 beats, ≤60s estimated. Overview: ≤180s,
+5. Skill format: aim for 5–8 beats, ≤60s estimated. Overview: ≤180s,
    chapter groupings named. Over budget → cut beats now, at the cheap stage.
-4. **Show the draft and hold.** The Body approves, edits, or rejects. Do not
-   start the storyboard in the same breath.
+6. **Show the draft and hold** — brief.md and script.md together; gate 1
+   covers both. The Body approves, edits, or rejects. Do not start the
+   storyboard in the same breath.
 
 ## Mode `storyboard` — stage 2 (LLM, Body-gated)
 
@@ -69,12 +86,17 @@ THERE, never from a copy (Q23).
    `.ascii` or a verbatim transcript excerpt), stored under
    `<source-dir>/captures/`. Collect them *with* the Body — never synthesize.
 3. Draft `<source-dir>/storyboard.yaml` against the schema in
-   `docs/video-pipeline.md`. Omit `hold` unless a scene genuinely needs more
+   `docs/video-pipeline.md`, applying the storyboard-stage rules in
+   `craft-rules.md` (read window, ≤4 movers, scene-boundary economy, easing
+   roles, Manim traps). Omit `hold` unless a scene genuinely needs more
    air than the computed minimum; give every scene a stable `id`. Motion
    beats the standard types can't express become `custom` scenes (a builder
    in the video's source dir, declared `duration` + `text`) — prefer an
    existing shared primitive from `components.py` before writing a new one,
-   and graduate recurring patterns into the shared library.
+   and graduate recurring patterns into the shared library. **New custom
+   scenes declare `timeline:`** (per-element enter/exit, `with:` for motion a
+   text describes, `emphasis:` for the beat's one lit term) — undeclared
+   timing is unchecked timing; the pilot predates the field and is exempt.
 4. Lint it: `~/.cache/soul-video/venv/bin/python videos/render/lint.py
    <storyboard>`. Fix failures before presenting.
 5. **Render a draft and show it with the lint report** — the Body watches
@@ -108,4 +130,7 @@ re-run).
 
 **Source:** `docs/video-pipeline.md` (Phase 1 design, 2026-08-14, ledger
 Q1–Q13). Stage templates here ARE the version-controlled prompt templates the
-brief required. **Status:** pilot (soul-capture) in progress.
+brief required. Craft rules distilled from
+`docs/research/short-form-explainer-craft.md` under Q24 (2026-08-17).
+**Status:** pilot (soul-capture) complete; craft rules + timeline lint landed
+with Q24.
