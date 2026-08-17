@@ -483,7 +483,16 @@ def _mark(x: float, y: float, label, color) -> VGroup:
     parts = [halo, tick]
     if label:
         caption = _serif(str(label), theme.SIZE_MARK, theme.MUTED)
-        caption.next_to(tick, UP, buff=theme.MARK_GAP)
+        # Seated by BASELINE, not by bbox: next_to bottom-aligns boxes, so a
+        # descender ("the plan") lifts its whole caption relative to its
+        # neighbours — the same within-sentence jitter Q19 fixed for kinetic
+        # word-groups, caught again at the handoff-resume draft-1 watch
+        # (THEME_VERSION 3). Every caption's baseline sits MARK_GAP above the
+        # tick, measured off the probe pair like _baseline_lift does.
+        probe_half = _serif(_BASELINE_PROBE, theme.SIZE_MARK).height / 2.0
+        lift = _baseline_lift(str(label), theme.SIZE_MARK, "NORMAL")
+        caption.move_to([x, y + theme.THREAD_TICK + theme.MARK_GAP
+                         + probe_half + lift, 0])
         parts.append(caption)
     mark = VGroup(*parts)
     mark.halo = halo

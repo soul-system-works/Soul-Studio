@@ -11,8 +11,8 @@
       "videos/soul-system/soul-capture/scenes.py": "sha256:aa8419052acc7d35418aeed649b61b969f77b40b14fc52b11a59d61bff79531f",
       "videos/soul-system/soul-capture/storyboard.yaml": "sha256:888dae1d78bac1ef8be6a73e21127ccab725fff1f1ebdace46e6d561935337d6"
     },
-    "output": "sha256:7492ecbadc8e2f71ca506443d795da9c564652cb245f3ada828f1317d9a35fd3",
+    "output": "sha256:067be1285f66e9d9480aba45c17ce156187db633d11620d0d361f221351743b1",
     "storyboard": "videos/soul-system/soul-capture/storyboard.yaml",
-    "theme_version": 2
+    "theme_version": 3
   }
 }

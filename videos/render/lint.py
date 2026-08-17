@@ -523,10 +523,12 @@ def _timeline_checks(scene: dict, duration: float, events: list[dict]) -> list[s
                 f"(max(PER_TEXT_FLOOR, WORD_RATE x weighted words) — F2) — "
                 f"lengthen the window or cut text")
         # Ambient text is exempt from the ceiling: a mark caption or card field
-        # that stays to the scene's end is scenery, not a held statement — the
-        # Netflix ceiling is about subtitle EVENTS, which end (first hit on the
-        # first timeline-authored video: nine persistent labels each warned).
-        if e["until"] >= duration - 1e-9:
+        # that leaves only when the WORLD leaves (the latest until any event
+        # declares — a closing self-fade ends before the scene's dark tail) is
+        # scenery, not a held statement. The Netflix ceiling is about subtitle
+        # EVENTS, which end (first hit on the first timeline-authored video:
+        # nine persistent labels each warned).
+        if e["until"] >= max(ev["until"] for ev in events) - 1e-9:
             continue
         if window > floor + timing.HOLD_CEILING_SLACK + 1e-9:
             warnings.append(

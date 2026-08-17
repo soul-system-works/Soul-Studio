@@ -30,7 +30,8 @@ from pathlib import Path
 
 import yaml
 
-THEME_VERSION = 2
+THEME_VERSION = 3   # v3: thread-mark captions seated on a shared baseline (Q19
+                    # class, caught at the handoff-resume draft-1 watch)
 
 RESOLUTION = (1920, 1080)
 FPS = 30
