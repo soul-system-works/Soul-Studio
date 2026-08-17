@@ -1,0 +1,61 @@
+video: soul-capture
+schema: 1
+format: skill
+inputs:
+  # capture-idea.txt left this list with the terminal replay (v2.4 / Q22): the
+  # file stays committed as the frozen record of the real run, but nothing in
+  # the video reads it any more, so hashing it would claim a dependency the
+  # render does not have. The SKILL.md this video documents lives in the
+  # upstream Soul-System checkout (Q23) — the prefix resolves it there.
+  - upstream:skills/soul-capture/SKILL.md
+scenes:
+  - id: hook
+    type: custom
+    module: scenes.py
+    name: hook
+    duration: 4.3
+    text:
+      - "Your session is about to forget something."
+      - "soul-capture"
+
+  - id: mortality
+    type: custom
+    module: scenes.py
+    name: mortality
+    duration: 9.0
+    text:
+      - "a decision"
+      - "an incident"
+      - "a convention"
+      - "This session is about to end — these die with it."
+
+  # One scene on purpose (Q22): the rail of store cards is pinned from its
+  # FadeIn to the final self-fade — never animated out and back — and a scene
+  # boundary would clear it. The three examples are REAL record entries,
+  # abbreviated but not invented.
+  - id: capture
+    type: custom
+    module: scenes.py
+    name: capture
+    duration: 24.5
+    text:
+      - "/soul-capture <tag>"
+      - "idea — a thought worth coming back to"
+      - "witness — what just happened, on the record"
+      - "finding — a lesson that proved itself"
+      - "ideas.md"
+      - "witness.md"
+      - "findings/"
+      - "SOUL-I056"
+      - "graduate the theme tokens into the brand"
+      - "SOUL-176"
+      - "every gate green — still rejected at the watch"
+      - "SOUL-F038"
+      - "cross-project imports silently fail"
+      - "These survive the session."
+      - "Everything else is gone."
+
+  - id: outro
+    type: outro
+    text: "Capture the unguessable."
+    url: "github.com/soul-system-works/Soul-System"

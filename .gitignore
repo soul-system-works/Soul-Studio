@@ -1,0 +1,8 @@
+# Rendered media and runtime state never enter the repo (video-pipeline.md Q3):
+# mp4s ship to YouTube + release artifacts; fonts are fetched pinned-sha256 by
+# videos/render/setup.py; .soul/ is per-machine session state.
+videos/out/
+videos/.fonts/
+.soul/
+__pycache__/
+*.pyc

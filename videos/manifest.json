@@ -1,0 +1,18 @@
+{
+  "soul-capture": {
+    "encoder": {
+      "crf": "18",
+      "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+      "preset": "medium",
+      "x264_params": "threads=1:sliced-threads=0:lookahead-threads=1"
+    },
+    "hashes": {
+      "upstream:skills/soul-capture/SKILL.md": "sha256:cdc0ddc93941f71cc92efbc0adc3b50f19908c74199a34bd5b0783dcbd5b35aa",
+      "videos/soul-system/soul-capture/scenes.py": "sha256:aa8419052acc7d35418aeed649b61b969f77b40b14fc52b11a59d61bff79531f",
+      "videos/soul-system/soul-capture/storyboard.yaml": "sha256:888dae1d78bac1ef8be6a73e21127ccab725fff1f1ebdace46e6d561935337d6"
+    },
+    "output": "sha256:7492ecbadc8e2f71ca506443d795da9c564652cb245f3ada828f1317d9a35fd3",
+    "storyboard": "videos/soul-system/soul-capture/storyboard.yaml",
+    "theme_version": 2
+  }
+}

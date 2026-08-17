@@ -1,0 +1,11 @@
+# Negative fixture: plain-text.svg carries <text>, which SVGMobject drops.
+# Self-contained on purpose — pre-split this pointed at the upstream repo's
+# architecture.svg, a hidden cross-repo dependency the split exposed (Q23).
+video: bad-svg-text
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: shape
+    type: diagram
+    asset: plain-text.svg
