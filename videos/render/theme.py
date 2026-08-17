@@ -4,13 +4,31 @@ Bumping THEME_VERSION marks every video RENDER-STALE: the whole set re-renders
 under the new look with zero re-authoring. Anything that changes what a frame
 looks like belongs here, including animation speeds.
 
+The values below are the DEFAULT rung of a three-rung cascade (Q27):
+
+    default (this file) -> source-repo theme.yaml -> video theme.yaml
+
+`apply_theme_overrides(storyboard_path)` walks it: a `theme.yaml` beside the
+source-project directory (`videos/<project>/theme.yaml`) restyles every video
+that project holds, and one beside a single storyboard
+(`videos/<project>/<video>/theme.yaml`) restyles only that video. Later wins per
+key; a missing file is a no-op. Only OVERRIDABLE tokens — the visual identity —
+may be named; structure and arithmetic (RESOLUTION, FPS, REVEAL_STEP, the font
+and path machinery) are not a theme's business, and letting a YAML file move
+them would let a restyle change what the linter computed. Every applied file is
+hashed into the video's manifest entry, so editing one marks exactly its videos
+RENDER-STALE, and lint fails loudly on a malformed one.
+
 Importing this module sets FONTCONFIG_FILE. That must happen before manim (and
 therefore Pango) is first imported, so every module that touches manim imports
 theme FIRST — the ordering is load-bearing, not stylistic.
 """
 
 import os
+import re
 from pathlib import Path
+
+import yaml
 
 THEME_VERSION = 2
 
@@ -148,6 +166,144 @@ KINETIC_DROP    = 0.35   # distance a landing word-group falls through
 # warm cream next to INK, its keywords (#FFAD66) are the amber the whole theme is
 # lit by, and its comments (#7e8aa1) land on MUTED. No LaTeX involved.
 PYGMENTS_STYLE = "lightbulb"
+
+
+# --- The override cascade (Q27) ----------------------------------------------
+
+class ThemeError(Exception):
+    """A malformed theme override. lint wraps this into its FAIL path."""
+
+
+# The tokens a theme.yaml may move: colour and purely-visual scalars, nothing
+# else. Deliberately narrow — widening this set later costs one line, while
+# narrowing it breaks every override already written against it. Excluded on
+# purpose: RESOLUTION / FPS / REVEAL_STEP and the timing-shaped scalars
+# (GLOW_DIE_FRAC, MARK_POP, CARD_SETTLE) because lint computes against them and
+# a restyle must never move a frame; the type scale, layout fractions and motion
+# geometry because they are the layout contract, not the look; SERIF / MONO /
+# REQUIRED_FONT_FILES and the roots because those are machinery; PYGMENTS_STYLE
+# because its legal values are a Pygments registry this file cannot check.
+#
+# Note the aliases below (PANEL_RIM, CODE_PANEL, CARD_FILL) hold a COPY of the
+# token they were defined from: overriding GROUND_LIFT does not carry into
+# CODE_PANEL. Each is listed here so an override names them explicitly.
+OVERRIDABLE = frozenset({
+    # palette
+    "GROUND", "GROUND_LIFT", "INK", "MUTED", "NAVY", "NAVY_DARK",
+    "GLOW", "GLOW_HOT", "GLOW_DEEP", "GREEN", "RED", "WHITE",
+    # glow treatment
+    "GLOW_LAYERS", "GLOW_SPREAD", "GLOW_OPACITY",
+    # terminal / panel
+    "TERMINAL_BG", "TERMINAL_FG", "TERMINAL_DIM", "PANEL_RIM", "PANEL_RIM_WIDTH",
+    # code panel and highlight band
+    "CODE_PANEL", "HIGHLIGHT_FILL_OPACITY", "HIGHLIGHT_STROKE_OPACITY",
+    # file_card
+    "CARD_FILL", "CARD_FILL_OPACITY",
+})
+
+# Snapshotted at import, before any override can have run: every apply starts
+# from THIS, so repeated calls in one process are safe and deleting an override
+# file reverts the token rather than leaving the last render's value behind.
+_DEFAULTS = {name: globals()[name] for name in OVERRIDABLE}
+
+THEME_FILE = "theme.yaml"
+# \Z, not $: `$` also matches before a trailing newline, and a colour string
+# with an embedded newline reaches Manim unvalidated.
+_COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
+
+
+def _validate(name: str, value, path: Path):
+    """One token, against the SHAPE of its default. Raises ThemeError."""
+    default = _DEFAULTS[name]
+    if isinstance(default, str):
+        if not isinstance(value, str) or not _COLOR.match(value):
+            raise ThemeError(
+                f"theme override {path}: {name} must be a '#rrggbb' colour, "
+                f"got {value!r}")
+        return value
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ThemeError(f"theme override {path}: {name} must be a number, "
+                         f"got {type(value).__name__}")
+    # An int default is consumed as an int (GLOW_LAYERS feeds range()); a float
+    # would pass lint and then blow up mid-render blamed on the builder.
+    if isinstance(default, int) and not isinstance(value, int):
+        raise ThemeError(f"theme override {path}: {name} must be a whole "
+                         f"number like its default ({default}), got {value!r}")
+    return value
+
+
+def _load_override(path: Path) -> dict:
+    """Parse and validate one theme.yaml. Raises ThemeError, never tracebacks."""
+    try:
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ThemeError(f"theme override {path}: YAML parse error: {exc}")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ThemeError(f"theme override {path}: cannot read ({exc})")
+    if doc is None:          # an empty file overrides nothing; that is legal
+        return {}
+    if not isinstance(doc, dict):
+        raise ThemeError(f"theme override {path}: not a mapping of "
+                         f"token: value (got {type(doc).__name__})")
+
+    out = {}
+    for name, value in doc.items():
+        if not isinstance(name, str):
+            raise ThemeError(f"theme override {path}: key {name!r} is not a "
+                             f"token name")
+        if name not in OVERRIDABLE:
+            # Only UPPERCASE module constants earn the "locked" wording; a name
+            # that merely exists in the module (an import, a function) is not a
+            # token the author nearly had.
+            if name in globals() and name.isupper():
+                raise ThemeError(
+                    f"theme override {path}: '{name}' is not overridable — it is "
+                    f"structure or arithmetic, not visual identity, and lint "
+                    f"computes against it. Overridable tokens: "
+                    f"{', '.join(sorted(OVERRIDABLE))}")
+            raise ThemeError(
+                f"theme override {path}: unknown token '{name}' — no such theme "
+                f"token. Overridable tokens: {', '.join(sorted(OVERRIDABLE))}")
+        if isinstance(value, (dict, list)):
+            raise ThemeError(f"theme override {path}: {name} must be a flat "
+                             f"value, got {type(value).__name__}")
+        out[name] = _validate(name, value, path)
+    return out
+
+
+def theme_files(sb_path) -> list[Path]:
+    """The override files that apply to a storyboard, in cascade order.
+
+    Both are derived from the storyboard's own path — which lint has already
+    proved lives inside the repo — so they need no separate containment rule.
+    The one hole that leaves is a storyboard sitting AT the repo root, where
+    `.parent.parent` would step outside; that candidate is dropped rather than
+    read, so no unreviewed file off the machine can restyle a video.
+    """
+    video_dir = Path(sb_path).resolve().parent
+    out = []
+    for p in (video_dir.parent / THEME_FILE, video_dir / THEME_FILE):
+        # Resolve before the containment check: a repo-internal symlink to an
+        # out-of-repo file would otherwise pass and apply an unreviewed file.
+        if not p.resolve().is_relative_to(REPO_ROOT):
+            continue
+        if p.exists() and not p.is_file():
+            raise ThemeError(
+                f"theme override {p}: is not a file — a directory named "
+                f"{THEME_FILE} overrides nothing and is almost certainly a "
+                f"mistake")
+        if p.is_file():
+            out.append(p)
+    return out
+
+
+def apply_theme_overrides(sb_path) -> list[Path]:
+    """Resolve the cascade onto this module's globals. Returns what applied."""
+    globals().update(_DEFAULTS)
+    applied = theme_files(sb_path)
+    for path in applied:
+        globals().update(_load_override(path))
+    return applied
 
 
 def configure_fontconfig() -> None:

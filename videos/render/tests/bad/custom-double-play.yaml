@@ -1,0 +1,14 @@
+# Negative fixture (F29a): one play() carrying two animations of the same
+# mobject — documented by Manim as most likely not working properly.
+video: bad-custom-double-play
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: doubled
+    type: custom
+    module: double_play_module.py
+    name: build
+    duration: 4.0
+    text:
+      - "ideas.md"

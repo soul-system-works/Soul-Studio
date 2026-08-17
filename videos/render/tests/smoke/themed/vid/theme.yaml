@@ -1,0 +1,5 @@
+# Smoke fixture — the VIDEO rung. GROUND is declared at both levels on purpose:
+# this value is the one that must survive. GLOW_LAYERS is not, so the repo-level
+# 6 has to reach the renderer through this file.
+GROUND: "#101820"
+GLOW_SPREAD: 5.0

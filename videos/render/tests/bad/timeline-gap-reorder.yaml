@@ -1,0 +1,30 @@
+# Negative fixture (F5, BBC 4.5): the same jerky 0.5s sliver as
+# timeline-gap.yaml, but a longer-lived line is declared FIRST and coexists
+# with both captions. The gap rule measures against the latest line already
+# gone — set-wise — so declaration order must not flip the verdict (review
+# finding, 2026-08-17: the adjacent-pair form passed this exact content when
+# the banner came first).
+video: bad-timeline-gap-reorder
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: jerky-reordered
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "Always here"
+      - "The record"
+      - "handoff"
+    timeline:
+      - text: "Always here"
+        at: 0.0
+        until: 4.0
+      - text: "The record"
+        at: 0.0
+        until: 1.5
+      - text: "handoff"
+        at: 2.0
+        until: 3.5

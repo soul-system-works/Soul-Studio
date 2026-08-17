@@ -247,6 +247,15 @@ def bitexact_encode(raw: Path, dest: Path, chapters: Path | None) -> None:
 
 
 def render(plan: dict, sb_path: Path, out_dir: Path) -> dict:
+    # The theme cascade (Q27), re-applied here rather than trusted from lint:
+    # render() is also called directly (the smoke test does), and applying always
+    # resets from the defaults first, so doing it twice per render is a no-op.
+    # A theme.yaml gone bad between lint and here refuses like every other
+    # render refusal — one line, no traceback.
+    try:
+        theme.apply_theme_overrides(sb_path)
+    except theme.ThemeError as exc:
+        raise SystemExit(f"error: {exc}")
     theme.verify_fonts()
     random.seed(0)
     np.random.seed(0)
@@ -301,21 +310,19 @@ def render(plan: dict, sb_path: Path, out_dir: Path) -> dict:
     return {"mp4": mp4, "timings": timings, "chapters": has_chapters}
 
 
-def update_manifest(plan: dict, sb_path: Path, mp4: Path) -> Path:
-    manifest_path = theme.REPO_ROOT / "videos" / "manifest.json"
-    manifest = {}
-    if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+def manifest_hashes(plan: dict, sb_path: Path) -> dict:
+    """Every file whose content decides whether this video is stale, hashed.
 
-    storyboard_key = repo_key(sb_path)
-    claimed = manifest.get(plan["video"], {}).get("storyboard")
-    if claimed and claimed != storyboard_key:
-        raise SystemExit(
-            f"error: video id '{plan['video']}' is already claimed by {claimed}; "
-            f"{storyboard_key} would overwrite its manifest entry. Ids must be "
-            f"unique across the manifest — rename one.")
-
-    tracked = [sb_path]
+    Split out of update_manifest so the set can be asserted without a render
+    and without writing over the real manifest.
+    """
+    # Applied theme.yaml overrides are hashed like any other input (Q27): edit
+    # one and exactly the videos it styles go RENDER-STALE. theme_version stays
+    # the coarse lever for the defaults themselves.
+    try:
+        tracked = [sb_path] + theme.theme_files(sb_path)
+    except theme.ThemeError as exc:
+        raise SystemExit(f"error: {exc}")
     for entry in plan["scenes"]:
         tracked += lint.referenced_files(entry["scene"], sb_path.parent)
 
@@ -336,6 +343,24 @@ def update_manifest(plan: dict, sb_path: Path, mp4: Path) -> Path:
         key = str(entry) if str(entry).startswith(lint.UPSTREAM_PREFIX) \
             else repo_key(path)
         hashes[key] = sha256_file(path)
+    return hashes
+
+
+def update_manifest(plan: dict, sb_path: Path, mp4: Path) -> Path:
+    manifest_path = theme.REPO_ROOT / "videos" / "manifest.json"
+    manifest = {}
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    storyboard_key = repo_key(sb_path)
+    claimed = manifest.get(plan["video"], {}).get("storyboard")
+    if claimed and claimed != storyboard_key:
+        raise SystemExit(
+            f"error: video id '{plan['video']}' is already claimed by {claimed}; "
+            f"{storyboard_key} would overwrite its manifest entry. Ids must be "
+            f"unique across the manifest — rename one.")
+
+    hashes = manifest_hashes(plan, sb_path)
 
     manifest[plan["video"]] = {
         "storyboard": storyboard_key,

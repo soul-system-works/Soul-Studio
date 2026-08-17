@@ -1,0 +1,18 @@
+# Negative fixture (F2): a line starved inside a scene whose aggregate read-rate
+# minimum it still meets. 3 weighted words => 1.05s read floor; it holds 0.60s.
+video: bad-timeline-floor
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: starved
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "outlives the session."
+    timeline:
+      - text: "outlives the session."
+        at: 0.0
+        until: 0.6

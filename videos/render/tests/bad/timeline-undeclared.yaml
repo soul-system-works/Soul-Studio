@@ -1,0 +1,18 @@
+# Negative fixture: a timeline event names a string the scene does not declare
+# (here, a typo). The `text:` list stays the single source of what is on screen.
+video: bad-timeline-undeclared
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: mismatched
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "The record"
+    timeline:
+      - text: "The recrod"
+        at: 0.0
+        until: 3.0

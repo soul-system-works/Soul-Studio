@@ -1,0 +1,4 @@
+# Smoke fixture — the SOURCE-REPO rung of the theme cascade (Q27). It applies to
+# every video under this directory; the video beside it overrides GROUND again.
+GROUND: "#201008"
+GLOW_LAYERS: 6

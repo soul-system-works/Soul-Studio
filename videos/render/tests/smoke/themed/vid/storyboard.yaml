@@ -1,0 +1,11 @@
+# Smoke fixture: a video carrying theme overrides at both cascade rungs. One
+# scene, because what is under test is theme.yaml and not the scene types.
+video: smoke-themed
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: hook
+    type: title
+    heading: "A theme that cascades."
+    sub: "smoke fixture"

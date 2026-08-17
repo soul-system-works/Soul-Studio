@@ -1,0 +1,4 @@
+# An int-shaped token given a float: GLOW_LAYERS feeds range(), so this would
+# pass a shape-blind lint and then blow up mid-render blamed on the builder
+# (review finding, 2026-08-17).
+GLOW_LAYERS: 2.5

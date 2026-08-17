@@ -1,0 +1,9 @@
+# Negative fixture: the storyboard is fine; the theme.yaml beside it is not.
+video: bad-theme-locked
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: hook
+    type: title
+    heading: "A heading with nothing wrong with it."

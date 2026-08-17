@@ -1,0 +1,2 @@
+# A token that does not exist. A typo'd theme must not fail silently.
+PUCE: "#cc8899"

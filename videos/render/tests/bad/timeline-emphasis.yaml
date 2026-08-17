@@ -1,0 +1,23 @@
+# Negative fixture (F11): two lit terms at once, so neither is a signal.
+video: bad-timeline-emphasis
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: two-lit
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "The record"
+      - "handoff"
+    timeline:
+      - text: "The record"
+        at: 0.0
+        until: 3.0
+        emphasis: "record"
+      - text: "handoff"
+        at: 0.0
+        until: 3.0
+        emphasis: "handoff"

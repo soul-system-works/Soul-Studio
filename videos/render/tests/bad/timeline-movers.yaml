@@ -1,0 +1,31 @@
+# Negative fixture (F16): five elements arrive together. They share one `at`, so
+# the composite-reveal escape from F15 applies and this fails on the mover cap
+# alone — four is what the visual system tracks in parallel.
+video: bad-timeline-movers
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: crowded
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 5.0
+    text:
+      - "handoff"
+    timeline:
+      - text: "handoff"
+        at: 2.0
+        until: 4.0
+      - label: "thread draws"
+        at: 2.0
+        until: 4.0
+      - label: "chip enters"
+        at: 2.0
+        until: 4.0
+      - label: "card enters"
+        at: 2.0
+        until: 4.0
+      - label: "rail slides"
+        at: 2.0
+        until: 4.0

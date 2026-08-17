@@ -35,6 +35,10 @@ import timing    # noqa: E402
 SMOKE = RENDER_DIR / "tests" / "smoke" / "storyboard.yaml"
 OVERVIEW = RENDER_DIR / "tests" / "smoke" / "overview.yaml"
 WARN_LONG = RENDER_DIR / "tests" / "smoke" / "warn-long.yaml"
+TIMELINE = RENDER_DIR / "tests" / "smoke" / "timeline.yaml"
+# The theme-cascade fixture needs two directory levels of its own: a theme.yaml
+# dropped beside the other smoke storyboards would restyle all of them.
+THEMED = RENDER_DIR / "tests" / "smoke" / "themed" / "vid" / "storyboard.yaml"
 BAD = RENDER_DIR / "tests" / "bad"
 # Planted fixtures have to live INSIDE the repo: every reference is containment
 # checked, so a storyboard under $HOME cannot be linted at all.
@@ -42,6 +46,12 @@ TMP = RENDER_DIR / "tests" / ".tmp"
 LINT_PY = RENDER_DIR / "lint.py"
 RENDER_PY = RENDER_DIR / "render.py"
 WORK = theme.CACHE_ROOT / "smoke-test"
+
+# Read before anything can apply an override, so the revert assertion below
+# compares against the shipped defaults and not against whatever ran last.
+DEFAULT_GROUND = theme.GROUND
+DEFAULT_GLOW_LAYERS = theme.GLOW_LAYERS
+DEFAULT_GLOW_SPREAD = theme.GLOW_SPREAD
 
 # (fixture, substring the failure message must carry)
 NEGATIVES = [
@@ -58,6 +68,29 @@ NEGATIVES = [
     ("custom-missing-module.yaml", "does not exist"),
     ("custom-hold.yaml", "custom scenes size themselves with duration:"),
     ("custom-sibling-import.yaml", "custom builders are a single file"),
+    # Per-element timeline rules (Q24) — one fixture per FAIL rule.
+    ("timeline-floor.yaml", "under its 1.05s read floor"),
+    ("timeline-read-window.yaml", "eyes reading are eyes not watching"),
+    ("timeline-gap.yaml", "reads jerky"),
+    # Same sliver with a longer-lived line declared first: the verdict must not
+    # depend on YAML declaration order (review finding, 2026-08-17).
+    ("timeline-gap-reorder.yaml", "reads jerky"),
+    ("timeline-movers.yaml", "over MAX_MOVERS"),
+    ("timeline-emphasis.yaml", "one lit term at a time"),
+    ("timeline-undeclared.yaml", "is not one of the scene's declared text:"),
+    ("timeline-until.yaml", "runs past the scene's duration"),
+    ("custom-lag-ratio.yaml", "no explicit lag_ratio="),
+    # Theme override cascade (Q27) — a bad theme.yaml fails LINT with a message
+    # rather than tracebacking or, worse, silently restyling nothing.
+    ("theme-unknown/storyboard.yaml", "unknown token 'PUCE'"),
+    ("theme-locked/storyboard.yaml", "'FPS' is not overridable"),
+    ("theme-bad-color/storyboard.yaml", "GROUND must be a '#rrggbb' colour"),
+    ("theme-float/storyboard.yaml", "GLOW_LAYERS must be a whole number"),
+    # The substring names the real culprit: the module also carries two
+    # DIFFERENT mobjects sharing a named constant in their .animate chains, so
+    # a subject-extraction regression would blame that constant instead and
+    # miss this substring (review finding, 2026-08-17).
+    ("custom-double-play.yaml", "same mobject 'card'"),
 ]
 
 
@@ -141,6 +174,56 @@ def custom_scenes() -> None:
     check("WARNING" in blob and "WARN_SKILL" in blob,
           "the WARN_SKILL warning is printed anyway")
 
+    # The pass path of the per-element rules (Q24): the negatives above prove
+    # each rule fires, this proves a real timeline can satisfy all of them at
+    # once — including the two escapes (a `with:` inside a read window, and a
+    # butt-join between successive lines).
+    ok, plan, _report = lint.lint(TIMELINE)
+    check(ok, "timeline.yaml passes lint (a valid timeline is accepted)")
+    check(not plan["warnings"],
+          f"timeline.yaml draws no craft warnings (got {plan['warnings']})")
+    timed = [s["scene"] for s in plan["scenes"] if "timeline" in s["scene"]]
+    check(timed and len(timed[0]["timeline"]) >= 6,
+          f"timeline.yaml really carries a timeline "
+          f"({len(timed[0]['timeline']) if timed else 0} events)")
+    check(plan["scenes"][0]["hold_frames"]
+          == lint.frames_up(timed[0]["duration"]),
+          "timeline: moved no frames — the hold is still the declared duration")
+
+
+def theme_cascade() -> None:
+    """Q27: default -> source-repo -> video, later winning per key.
+
+    Asserted in-process rather than by rendering: what the cascade must get
+    right is which VALUE a token holds, and a render would only prove that
+    through pixels while costing the suite a whole encode. The manifest half is
+    checked at render.manifest_hashes, the seam update_manifest computes from.
+    """
+    print("\n== theme cascade ==")
+    ok, plan, _report = lint.lint(THEMED)
+    check(ok, "themed fixture passes lint (a valid override is accepted)")
+
+    applied = theme.apply_theme_overrides(THEMED)
+    check([p.parent.name for p in applied] == ["themed", "vid"],
+          "both rungs applied, source-repo before video")
+    check(theme.GROUND == "#101820",
+          f"video theme.yaml wins for GROUND (got {theme.GROUND})")
+    check(theme.GLOW_LAYERS == 6,
+          "the source-repo value survives where the video is silent")
+    check(theme.GLOW_SPREAD == 5.0, "a token set only by the video applies")
+
+    check(theme.apply_theme_overrides(SMOKE) == [],
+          "a storyboard with no theme.yaml applies nothing")
+    check((theme.GROUND, theme.GLOW_LAYERS, theme.GLOW_SPREAD)
+          == (DEFAULT_GROUND, DEFAULT_GLOW_LAYERS, DEFAULT_GLOW_SPREAD),
+          "every token reverts to its default for an un-themed storyboard")
+
+    hashes = render.manifest_hashes(plan, THEMED)
+    for path in applied:
+        key = render.repo_key(path)
+        check(hashes.get(key, "").startswith("sha256:"),
+              f"the manifest hashes the override {key}")
+
 
 def denylist_gate() -> None:
     """The list is gitignored and the names must never reach stdout.
@@ -204,6 +287,7 @@ def main() -> int:
 
     negatives()
     custom_scenes()
+    theme_cascade()
     denylist_gate()
 
     print("\n== lint ==")

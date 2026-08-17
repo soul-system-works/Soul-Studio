@@ -1,0 +1,18 @@
+# Negative fixture: an element outliving its beat. `until` past `duration` means
+# the storyboard's own arithmetic disagrees with itself.
+video: bad-timeline-until
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: overrun
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "The record"
+    timeline:
+      - text: "The record"
+        at: 0.0
+        until: 6.0

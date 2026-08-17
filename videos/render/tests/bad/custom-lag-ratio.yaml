@@ -1,0 +1,14 @@
+# Negative fixture (F25 / Q19): the builder calls Create() with no explicit
+# lag_ratio, so it inherits 1.0 and every glow layer redraws in turn.
+video: bad-custom-lag-ratio
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: redrawn
+    type: custom
+    module: lag_module.py
+    name: build
+    duration: 4.0
+    text:
+      - "witness.md"

@@ -48,14 +48,16 @@ SCENE_FIELDS = {
     "terminal": ({"capture"}, {"reveal"}),
     "diagram":  ({"asset"}, {"heading"}),
     "outro":    ({"text"}, {"url"}),
-    "custom":   ({"module", "name", "duration", "text"}, set()),
+    # `timeline` is additive and OPTIONAL (schema stays 1): a custom scene
+    # without one lints exactly as it did before Q24.
+    "custom":   ({"module", "name", "duration", "text"}, {"timeline"}),
 }
 FIELD_TYPES = {
     "id": str, "type": str, "heading": str, "sub": str, "text": str,
     "url": str, "lang": str, "file": str, "source": str, "capture": str,
     "asset": str, "transition": str, "reveal": str, "chapter": str,
     "narration": str, "items": list, "highlight": list, "hold": (int, float),
-    "module": str, "name": str, "duration": (int, float),
+    "module": str, "name": str, "duration": (int, float), "timeline": list,
 }
 # Per-type overrides of FIELD_TYPES: `text` is one string on an outro and the
 # list of every on-screen string on a custom scene.
@@ -63,6 +65,19 @@ SCENE_FIELD_TYPES = {"custom": {"text": list}}
 PATH_FIELDS = ("capture", "file", "asset", "module")
 TRANSITIONS = {"fade", "cut"}
 REVEALS = {"line", "block"}
+
+# One timeline event: exactly one of text/label, when it arrives, and how it
+# relates to its neighbours. Anything else is a typo, not a feature.
+TIMELINE_FIELDS = {"text", "label", "at", "until", "with", "emphasis"}
+NUMBER = (int, float)
+
+# Edge punctuation is not part of a token: "gone." is one prose word. The
+# heaviness markers below are deliberately NOT in this set — `/soul-capture` is
+# F7's own worked example, and stripping its slash would read it as one plain
+# word, which is the miscount the finding exists to fix.
+EDGE_PUNCT = "\"'“”‘’«»(){}[]<>,.;:!?*—–…"
+HEAVY_CHARS = ("/", "_", "`")
+HEAVY_DOT = re.compile(r"[A-Za-z0-9]\.[A-Za-z0-9]")   # ideas.md, not "gone."
 
 
 class LintError(Exception):
@@ -76,6 +91,36 @@ def frames_up(seconds: float) -> int:
 
 def _words(*parts) -> int:
     return sum(len(str(p).split()) for p in parts if p)
+
+
+def _weighted_words(*parts) -> int:
+    """Read-rate word count that charges code-ish tokens more than prose (F7).
+
+    Reading rate drops on unfamiliar material (DCMP caps presentation well
+    below the BBC's verbatim ceiling): `/soul-capture <tag>` is two whitespace
+    words and reads like six.
+
+    Used ONLY where the number it feeds is AUTHORED — a custom scene's
+    `duration:` and the timeline floors below. `_words` and every standard
+    scene's computed hold are left alone on purpose: reweighting them would
+    re-time renders that have already shipped, while a raised floor on an
+    authored duration can only fail lint — it can never move a frame.
+    """
+    total = 0
+    for part in parts:
+        if not part:
+            continue
+        for token in str(part).split():
+            bare = token.strip(EDGE_PUNCT)
+            heavy = any(c in bare for c in HEAVY_CHARS) or HEAVY_DOT.search(bare)
+            total += timing.HEAVY_TOKEN_WEIGHT if heavy else 1
+    return total
+
+
+def _short(text: str, width: int = 36) -> str:
+    """Quote an on-screen string in a message without pasting a paragraph."""
+    text = str(text)
+    return text if len(text) <= width else text[:width - 1] + "…"
 
 
 def _typed(scene: dict, field: str, expected) -> None:
@@ -234,7 +279,17 @@ def _check_asset(path: Path, sid: str) -> None:
             f"frame. Convert text to paths, rasterise, or use a text-free asset.")
 
 
-def _check_module_imports(path: Path, sb_dir: Path, sid: str) -> None:
+def _parse_module(path: Path, sid: str) -> ast.Module:
+    """Parse a custom builder once; every AST check below reads this tree."""
+    src = _read_text(path, f"scene '{sid}' module")
+    try:
+        return ast.parse(src, filename=str(path))
+    except SyntaxError as exc:
+        raise LintError(f"scene '{sid}': {path.name} does not parse "
+                        f"(line {exc.lineno}): {exc.msg}")
+
+
+def _check_module_imports(tree: ast.Module, path: Path, sb_dir: Path, sid: str) -> None:
     """Custom builders are ONE file. Enforce it, because the gaps are silent.
 
     A local `from helpers import x` pulls in a file that is not a scanned
@@ -244,13 +299,6 @@ def _check_module_imports(path: Path, sb_dir: Path, sid: str) -> None:
     graduates into components.py, which every video already hashes via the
     theme version.
     """
-    tree_src = _read_text(path, f"scene '{sid}' module")
-    try:
-        tree = ast.parse(tree_src, filename=str(path))
-    except SyntaxError as exc:
-        raise LintError(f"scene '{sid}': {path.name} does not parse "
-                        f"(line {exc.lineno}): {exc.msg}")
-
     def refuse(what: str) -> None:
         raise LintError(
             f"scene '{sid}': {path.name} imports {what} — custom builders are a "
@@ -273,6 +321,298 @@ def _check_module_imports(path: Path, sb_dir: Path, sid: str) -> None:
                 refuse(f"sibling module '{root}'")
 
 
+# Both ship a non-zero default lag_ratio, and the three Manim stagger defaults
+# disagree (Animation 0.0, Create 1.0, LaggedStart 0.05) — so an inherited one
+# is never a decision (F25).
+STAGGERED = ("Create", "LaggedStart")
+
+
+def _call_name(node: ast.Call) -> str | None:
+    """`Create(...)` and `manim.Create(...)` are the same call to this check."""
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def _check_module_motion(tree: ast.Module, path: Path, sid: str) -> None:
+    """Two motion traps the AST can see and a draft watch pays for (F25, F29).
+
+    Neither crashes: the frame renders, it just renders wrong, so nothing but a
+    reader catches them today. Only the declared builder is scanned —
+    components.py is shared, reviewed code and is out of scope here.
+    """
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+
+        if name in STAGGERED and not any(kw.arg == "lag_ratio"
+                                         for kw in node.keywords):
+            raise LintError(
+                f"scene '{sid}': {path.name} line {node.lineno} calls {name}() "
+                f"with no explicit lag_ratio= — the stagger defaults differ per "
+                f"class (Animation 0.0, Create 1.0, LaggedStart 0.05), so the "
+                f"inherited one is a coincidence, not a choice. Ledger Q19: "
+                f"Create's default lag_ratio=1.0 gave each of five stacked glow "
+                f"copies of a path its own time slice and every line visibly "
+                f"redrew itself. Pass lag_ratio=0 to draw a lit line in one "
+                f"pass, or state the stagger you want.")
+
+        if not (isinstance(node.func, ast.Attribute) and node.func.attr == "play"):
+            continue
+        # Only constructor-style animations are traceable: FadeOut(card) is a
+        # bare-Name call whose first arg IS its mobject. A method chain's last
+        # call (`x.animate.scale(k)`) also has a first arg — k, which is not
+        # the mobject — so attribute-func calls are skipped, not guessed at.
+        subjects: dict[str, list[str]] = {}
+        for arg in node.args:
+            if not isinstance(arg, ast.Call) or not arg.args \
+                    or not isinstance(arg.func, ast.Name):
+                continue
+            first = arg.args[0]
+            if isinstance(first, ast.Name):
+                subjects.setdefault(first.id, []).append(_call_name(arg) or "?")
+        for target, anims in subjects.items():
+            if len(anims) > 1:
+                raise LintError(
+                    f"scene '{sid}': {path.name} line {node.lineno} passes "
+                    f"{len(anims)} animations of the same mobject '{target}' "
+                    f"({', '.join(anims)}) to one play(). Manim's own docs: "
+                    f"passing multiple animations for the same Mobject in one "
+                    f"call to play() \"will most likely not work properly\" "
+                    f"(F29) — chain them on one .animate instead, or give the "
+                    f"attachment an updater.")
+
+
+def _event_number(value, where: str, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, NUMBER):
+        raise LintError(f"{where}: {field} must be a number (seconds), "
+                        f"got {type(value).__name__}")
+    return float(value)
+
+
+def _event_str(value, where: str, field: str) -> str:
+    if not isinstance(value, str):
+        raise LintError(f"{where}: {field} must be a string, "
+                        f"got {type(value).__name__}")
+    return value
+
+
+def _check_timeline(scene: dict, duration: float) -> list[dict]:
+    """Validate `timeline:` and return its events, normalised.
+
+    The declared `text:` list says WHAT a custom scene shows; a timeline says
+    WHEN each of those strings — and each named motion — is on screen, which is
+    the only way lint can see inside a beat (F2/F5/F11/F15/F16 all need it).
+    It is optional and read by nothing but this file: render.py never sees it,
+    so no rule here can move a frame.
+    """
+    sid = scene["id"]
+    declared = list(scene["text"])
+    events = []
+    for i, ev in enumerate(scene["timeline"]):
+        where = f"scene '{sid}' timeline[{i}]"
+        if not isinstance(ev, dict):
+            raise LintError(f"{where}: not a mapping")
+        unknown = set(ev) - TIMELINE_FIELDS
+        if unknown:
+            raise LintError(f"{where}: unknown key(s) {', '.join(sorted(unknown))} "
+                            f"— an event carries "
+                            f"{', '.join(sorted(TIMELINE_FIELDS))}")
+        if ("text" in ev) == ("label" in ev):
+            raise LintError(f"{where}: needs exactly one of text: (one of the "
+                            f"scene's declared on-screen strings) or label: "
+                            f"(a name for a motion event)")
+
+        if "text" in ev:
+            text = _event_str(ev["text"], where, "text")
+            if text not in declared:
+                raise LintError(
+                    f"{where}: text {_short(text)!r} is not one of the scene's "
+                    f"declared text: entries — a timeline event names a string "
+                    f"the scene already declares, character for character. Add "
+                    f"it to text:, or fix the quote.")
+            key = text
+        else:
+            key = _event_str(ev["label"], where, "label")
+            text = None
+
+        if "at" not in ev:
+            raise LintError(f"{where}: missing 'at' (seconds from the scene's start)")
+        at = _event_number(ev["at"], where, "at")
+        if not -1e-9 <= at <= duration + 1e-9:
+            raise LintError(f"{where}: at {at:.2f}s falls outside the scene's "
+                            f"0..{duration:.2f}s slot")
+
+        if "until" in ev:
+            until = _event_number(ev["until"], where, "until")
+            if until > duration + 1e-9:
+                raise LintError(
+                    f"{where}: until {until:.2f}s runs past the scene's duration "
+                    f"({duration:.2f}s) — an element cannot outlive its beat; "
+                    f"lengthen duration: or end the element earlier")
+            if until <= at:
+                raise LintError(f"{where}: until {until:.2f}s must come after at "
+                                f"{at:.2f}s")
+        else:
+            until = duration   # default: the element stays for the rest of the beat
+
+        emphasis = None
+        if "emphasis" in ev:
+            emphasis = _event_str(ev["emphasis"], where, "emphasis")
+            if text is None:
+                raise LintError(f"{where}: emphasis: belongs to a text event — a "
+                                f"motion label has no term to light")
+            if not emphasis.strip():
+                raise LintError(f"{where}: emphasis: is empty — name the term "
+                                f"to light, or drop the field")
+            if emphasis not in text:
+                raise LintError(f"{where}: emphasis {emphasis!r} is not a substring "
+                                f"of the event's text {_short(text)!r}")
+
+        partner = _event_str(ev["with"], where, "with") if "with" in ev else None
+        events.append({"i": i, "key": key, "text": text, "at": at, "until": until,
+                       "emphasis": emphasis, "with": partner, "where": where})
+
+    for ev in events:
+        if ev["with"] is not None and not any(
+                other is not ev and other["key"] == ev["with"] for other in events):
+            raise LintError(f"{ev['where']}: with: {_short(ev['with'])!r} names no "
+                            f"other event — it must repeat another event's text: "
+                            f"or label: exactly")
+    return events
+
+
+def _timeline_checks(scene: dict, duration: float, events: list[dict]) -> list[str]:
+    """The per-element craft rules (Q24). Returns warnings; failures raise.
+
+    Every rule is sourced in docs/research/short-form-explainer-craft.md. None
+    of them changes a number the renderer reads — they fail, warn, or pass.
+    """
+    sid = scene["id"]
+    warnings: list[str] = []
+    texts = [e for e in events if e["text"] is not None]
+
+    def read_time(e: dict) -> float:
+        return max(timing.PER_TEXT_FLOOR,
+                   timing.WORD_RATE * _weighted_words(e["text"]))
+
+    # Coverage is a warning, not a failure: a partial timeline is still worth
+    # checking, but the author should know which strings no rule can see.
+    used = {e["text"] for e in texts}
+    unseen = [t for t in scene["text"] if t not in used]
+    if unseen:
+        warnings.append(
+            f"WARNING: scene '{sid}': timeline has no event for "
+            f"{', '.join(repr(_short(t)) for t in unseen)} — those strings are "
+            f"timed by nothing, so no per-element rule reaches them.")
+
+    # F2 (Netflix TTSG, 5/6s per event): the scene's aggregate read-rate
+    # minimum can be met while one line is starved. F3 is the same spec's
+    # ceiling, as a warning — over-holding is taste, not a defect.
+    for e in texts:
+        window = e["until"] - e["at"]
+        floor = read_time(e)
+        if window + 1e-9 < floor:
+            raise LintError(
+                f"scene '{sid}' timeline[{e['i']}]: {_short(e['text'])!r} is on "
+                f"screen {window:.2f}s, under its {floor:.2f}s read floor "
+                f"(max(PER_TEXT_FLOOR, WORD_RATE x weighted words) — F2) — "
+                f"lengthen the window or cut text")
+        if window > floor + timing.HOLD_CEILING_SLACK + 1e-9:
+            warnings.append(
+                f"WARNING: scene '{sid}' timeline[{e['i']}]: {_short(e['text'])!r} "
+                f"holds {window:.2f}s, {window - floor:.2f}s past its "
+                f"{floor:.2f}s read time — beyond HOLD_CEILING_SLACK "
+                f"({timing.HOLD_CEILING_SLACK}s) a line reads as stalled (F3). "
+                f"Not a failure.")
+
+    # F15: while a line is being read, nothing else may arrive. The escape is
+    # `with:` — motion the line itself describes is one event to the viewer
+    # (F13), and an identical `at` is a composite reveal, not a second thing.
+    for t in texts:
+        end = t["at"] + read_time(t)
+        for e in events:
+            if e is t or not (t["at"] + 1e-9 < e["at"] < end - 1e-9):
+                continue
+            if e["with"] == t["text"]:
+                continue
+            raise LintError(
+                f"scene '{sid}' timeline[{e['i']}]: {_short(e['key'])!r} enters at "
+                f"{e['at']:.2f}s, inside the read window of {_short(t['text'])!r} "
+                f"({t['at']:.2f}-{end:.2f}s) — eyes reading are eyes not watching "
+                f"(F15). Move it clear of the window, start it at the same at: as "
+                f"a composite reveal, or declare with: \"{t['text']}\" if it is "
+                f"the motion that line describes.")
+
+    # F5 (BBC §4.5): between two successive lines, either butt-join them or
+    # leave a full second. The sliver in between is what reads jerky. The gap
+    # is measured against the LATEST line already gone when this one arrives —
+    # a set-wise rule, so reordering the YAML cannot flip the verdict. Lines
+    # that coexist are not a succession and are not this rule's business.
+    for nxt in texts:
+        gone = [p for p in texts
+                if p is not nxt and p["until"] <= nxt["at"] + 1e-9]
+        if not gone:
+            continue
+        prev = max(gone, key=lambda p: p["until"])
+        gap = nxt["at"] - prev["until"]
+        if FRAME + 1e-9 < gap < timing.TEXT_GAP_MIN - 1e-9:
+            raise LintError(
+                f"scene '{sid}' timeline[{nxt['i']}]: {gap:.2f}s of blank between "
+                f"{_short(prev['text'])!r} leaving and {_short(nxt['text'])!r} "
+                f"arriving — anything between one frame and TEXT_GAP_MIN "
+                f"({timing.TEXT_GAP_MIN}s) reads jerky (F5, BBC §4.5). Butt-join "
+                f"them, or leave a full {timing.TEXT_GAP_MIN}s.")
+
+    # F16 (Pylyshyn MOT, ~4 tracked objects): a text event counts as a mover
+    # while it is arriving (ENTER_WINDOW); motion counts for its whole span.
+    spans = []
+    for e in events:
+        # A text stops being a mover when its enter settles OR when it leaves,
+        # whichever is first — a sub-second caption must not count after it has
+        # already gone.
+        end = min(e["until"], e["at"] + timing.ENTER_WINDOW) \
+            if e["text"] is not None else e["until"]
+        spans.append((e["at"], end, e))
+    warned_at: set[float] = set()
+    for e in events:
+        live = [o for start, end, o in spans
+                if start <= e["at"] + 1e-9 and e["at"] < end - 1e-9]
+        names = ", ".join(_short(o["key"], 18) for o in live)
+        if len(live) > timing.MAX_MOVERS:
+            raise LintError(
+                f"scene '{sid}' at {e['at']:.2f}s: {len(live)} elements are moving "
+                f"or newly appearing at once ({names}) — over MAX_MOVERS "
+                f"({timing.MAX_MOVERS}), which is what the visual system tracks "
+                f"in parallel (F16). Group them so they move as one, or stagger "
+                f"them past each other.")
+        if len(live) == timing.MAX_MOVERS and e["at"] not in warned_at:
+            warned_at.add(e["at"])
+            warnings.append(
+                f"WARNING: scene '{sid}' at {e['at']:.2f}s: {len(live)} concurrent "
+                f"movers ({names}) — at MAX_MOVERS ({timing.MAX_MOVERS}); prefer "
+                f"fewer (F16). Not a failure.")
+
+    # F11 (Mayer & Moreno signaling): one lit term at a time, or the cue stops
+    # cueing.
+    lit = [e for e in events if e["emphasis"] is not None]
+    for a_i, a in enumerate(lit):
+        for b in lit[a_i + 1:]:
+            if a["at"] < b["until"] - 1e-9 and b["at"] < a["until"] - 1e-9:
+                raise LintError(
+                    f"scene '{sid}' timeline[{a['i']}] and timeline[{b['i']}]: "
+                    f"{a['emphasis']!r} and {b['emphasis']!r} are lit at the same "
+                    f"time ({max(a['at'], b['at']):.2f}s) — one lit term at a "
+                    f"time (F11), or the signal stops signalling. Drop one "
+                    f"emphasis, or separate the windows.")
+
+    return warnings
+
+
 def _check_limits(scene: dict, sb_dir: Path) -> tuple[float, int, int]:
     """Returns (computed_hold_seconds, line_count, reveal_count)."""
     sid, stype = scene["id"], scene["type"]
@@ -281,20 +621,24 @@ def _check_limits(scene: dict, sb_dir: Path) -> tuple[float, int, int]:
         module = resolve(sb_dir, scene["module"], f"scene '{sid}' module")
         if module.suffix != ".py":
             raise LintError(f"scene '{sid}': module {scene['module']} is not a .py file")
-        _check_module_imports(module, module.parent, sid)
+        tree = _parse_module(module, sid)
+        _check_module_imports(tree, module, module.parent, sid)
+        _check_module_motion(tree, module, sid)
         # The declared `text` is the whole readability contract for a custom
         # scene: the linter cannot see inside the builder, so the storyboard has
         # to declare what the frame will say, and the same read rate a title
-        # scene gets is applied to it.
-        words = _words(*scene["text"])
+        # scene gets is applied to it — weighted, because `duration:` is a
+        # number an author typed and a raised floor can only fail lint (F7).
+        words = _weighted_words(*scene["text"])
         minimum = timing.BASE_HOLD + timing.WORD_RATE * words
         duration = float(scene["duration"])
         if duration + 1e-9 < minimum:
             raise LintError(
                 f"scene '{sid}': duration {duration:.2f}s is below the read-rate "
-                f"minimum {minimum:.2f}s for its {words} declared word(s) of "
-                f"on-screen text (BASE_HOLD + WORD_RATE x words) — lengthen the "
-                f"beat or cut text")
+                f"minimum {minimum:.2f}s for its {words} weighted word(s) of "
+                f"declared on-screen text (BASE_HOLD + WORD_RATE x words, "
+                f"code-ish tokens counting {timing.HEAVY_TOKEN_WEIGHT}) — "
+                f"lengthen the beat or cut text")
         return duration, 0, 0
 
     if stype in ("code", "terminal"):
@@ -350,6 +694,7 @@ def build_plan(doc: dict, sb_dir: Path) -> dict:
     reveal_frames = frames_up(theme.REVEAL_STEP)
     seen: set[str] = set()
     entries = []
+    warnings: list[str] = []   # craft smells; they ride the report, never the plan
     clock = 0  # frames
     for i, scene in enumerate(doc["scenes"]):
         _check_scene_schema(scene, i)
@@ -361,6 +706,10 @@ def build_plan(doc: dict, sb_dir: Path) -> dict:
             raise LintError(f"scene '{sid}': chapter: is allowed only on format: overview")
 
         computed_s, n_lines, n_reveals = _check_limits(scene, sb_dir)
+        if "timeline" in scene:
+            duration = float(scene["duration"])
+            warnings += _timeline_checks(
+                scene, duration, _check_timeline(scene, duration))
         # theme.REVEAL_STEP is a theme knob; keep it provably inside the hold the
         # timing constants buy, rather than relying on the constants happening to
         # be generous (a raised REVEAL_STEP would otherwise kill a linted render).
@@ -380,6 +729,19 @@ def build_plan(doc: dict, sb_dir: Path) -> dict:
                     f"computed minimum {computed_f * FRAME:.3f}s — cut content, "
                     f"do not shrink holds")
             hold_f = explicit_f
+            # F3's ceiling on the one hold an author sets by hand (custom scenes
+            # cannot carry `hold` at all). A warning, not a failure: the slack is
+            # taste calibrated (Netflix's 7s per event; Q18's "2-3s too long"),
+            # and a diagram legitimately earns air its words do not buy.
+            # Quantised on both sides, so the numbers here are the ones the plan
+            # table above prints and not a sub-frame-different pair.
+            if (hold_f - computed_f) * FRAME > timing.HOLD_CEILING_SLACK + 1e-9:
+                warnings.append(
+                    f"WARNING: scene '{sid}': explicit hold {hold_f * FRAME:.2f}s "
+                    f"is {(hold_f - computed_f) * FRAME:.2f}s past the computed "
+                    f"{computed_f * FRAME:.2f}s — beyond HOLD_CEILING_SLACK "
+                    f"({timing.HOLD_CEILING_SLACK}s) a scene reads as stalled "
+                    f"(F3). Not a failure.")
         if hold_f < n_reveals * reveal_frames:
             raise LintError(f"scene '{sid}': reveals do not fit inside the hold")
 
@@ -406,7 +768,8 @@ def build_plan(doc: dict, sb_dir: Path) -> dict:
                         f"({budget}s) — cut scenes")
 
     return {"video": doc["video"], "format": doc["format"], "inputs": doc["inputs"],
-            "scenes": entries, "frames": clock, "duration": duration, "budget": budget}
+            "scenes": entries, "frames": clock, "duration": duration,
+            "budget": budget, "warnings": warnings}
 
 
 def budget_warning(plan: dict) -> str | None:
@@ -451,11 +814,17 @@ def _denylist_scan(surfaces: list[tuple[Path, str]]) -> list[str]:
     return hits
 
 
-def _scan_surfaces(plan: dict, sb_path: Path, raw: str) -> list[tuple[Path, str]]:
-    """Storyboard + script.md + every referenced text file (spec: gates section)."""
+def _scan_surfaces(plan: dict, sb_path: Path, raw: str,
+                   overrides: list[Path]) -> list[tuple[Path, str]]:
+    """Storyboard + script.md + every referenced text file (spec: gates section).
+
+    Applied theme.yaml overrides join the list: they are hand-written text on
+    the same public-video pathway, and a comment in one reaches nothing that
+    would catch it otherwise.
+    """
     sb_dir = sb_path.parent
     surfaces = [(sb_path, raw)]
-    paths = [sb_dir / "script.md"] + [
+    paths = list(overrides) + [sb_dir / "script.md"] + [
         f for e in plan["scenes"] for f in referenced_files(e["scene"], sb_dir)]
     for path in paths:
         if not path.exists():
@@ -495,10 +864,18 @@ def lint(path: Path) -> tuple[bool, dict | None, str]:
         return False, None, (f"FAIL {path}\n  storyboard resolves outside the "
                              f"repo ({theme.REPO_ROOT})")
     try:
+        # The theme cascade first (Q27): build_plan reads theme tokens, so a
+        # video's override has to be in place before anything is computed. The
+        # override files are derived from `path`, which the containment check
+        # above has already cleared — no second resolve rule is needed.
+        overrides = theme.apply_theme_overrides(path)
         raw = path.read_text(encoding="utf-8")
         doc = yaml.safe_load(raw)
         plan = build_plan(doc, path.parent)
-        surfaces = _scan_surfaces(plan, path, raw)
+        surfaces = _scan_surfaces(plan, path, raw, overrides)
+    except theme.ThemeError as exc:
+        # A bad override is a storyboard defect like any other: one line, exit 1.
+        return False, None, f"FAIL {path}\n  {exc}"
     except LintError as exc:
         return False, None, f"FAIL {path}\n  {exc}"
     except yaml.YAMLError as exc:
@@ -514,6 +891,10 @@ def lint(path: Path) -> tuple[bool, dict | None, str]:
     warning = budget_warning(plan)
     if warning:
         report += "\n\n" + warning
+    # Craft warnings ride the report exactly as the budget warning does: printed
+    # for the human, never touching the exit code.
+    for extra in plan["warnings"]:
+        report += "\n\n" + extra
     if hits:
         return False, plan, report + "\n\nFAIL — anonymisation:\n  " + "\n  ".join(hits)
     return True, plan, report + f"\n\nOK {path}"

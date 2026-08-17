@@ -1,0 +1,22 @@
+# Negative fixture (F5, BBC 4.5): 0.5s of blank between two lines — longer than
+# a butt-join, shorter than TEXT_GAP_MIN. The jerky sliver.
+video: bad-timeline-gap
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: jerky
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "The record"
+      - "handoff"
+    timeline:
+      - text: "The record"
+        at: 0.0
+        until: 1.5
+      - text: "handoff"
+        at: 2.0
+        until: 3.5

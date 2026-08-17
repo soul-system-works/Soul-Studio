@@ -1,0 +1,3 @@
+# A real token, but structure rather than look: lint computes the plan against
+# FPS, so a restyle that moved it would move frames.
+FPS: 60

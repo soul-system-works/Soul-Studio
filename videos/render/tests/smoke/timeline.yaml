@@ -1,0 +1,47 @@
+# Smoke fixture: a custom scene carrying a valid `timeline:` (Q24). Lint-only —
+# it names ../smoke/motion.py so the module checks have a real file to read, but
+# nothing renders it, so the declared text: is the timeline's subject and not
+# that builder's shot list. It exercises the pass path of every per-element
+# rule, including the two escapes the rules ship with: a `with:` on motion the
+# line itself describes (F15), and a butt-join between successive lines (F5).
+video: smoke-timeline
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: timed
+    type: custom
+    module: motion.py
+    name: build
+    duration: 12.0
+    text:
+      - "The record"
+      - "outlives the session."
+      - "witness.md"
+      - "handoff"
+    timeline:
+      # The first line, with the one lit term this half of the beat gets.
+      - text: "The record"
+        at: 0.0
+        until: 2.0
+        emphasis: "record"
+      # Motion inside that line's read window — allowed, and only because the
+      # line is what it draws.
+      - label: "thread draws"
+        at: 0.4
+        until: 2.0
+        with: "The record"
+      # Butt-join: no sliver of blank between the two halves of one sentence.
+      - text: "outlives the session."
+        at: 2.0
+        until: 4.5
+      - text: "witness.md"
+        at: 5.5
+        until: 8.0
+      - label: "chip flies home"
+        at: 8.0
+        until: 10.0
+      # No `until:` — the default is the rest of the beat.
+      - text: "handoff"
+        at: 9.0
+        emphasis: "handoff"

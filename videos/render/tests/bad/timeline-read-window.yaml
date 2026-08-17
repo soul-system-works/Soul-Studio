@@ -1,0 +1,21 @@
+# Negative fixture (F15): motion arrives 0.5s into a line's read window and does
+# not declare `with:`, so it is not the thing the line describes.
+video: bad-timeline-read-window
+schema: 1
+format: skill
+inputs: [docs/video-pipeline.md]
+scenes:
+  - id: competing
+    type: custom
+    module: ../smoke/motion.py
+    name: build
+    duration: 4.0
+    text:
+      - "outlives the session."
+    timeline:
+      - text: "outlives the session."
+        at: 0.0
+        until: 3.0
+      - label: "card flies in"
+        at: 0.5
+        until: 3.0
