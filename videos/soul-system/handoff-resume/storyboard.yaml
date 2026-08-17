@@ -1,0 +1,121 @@
+video: handoff-resume
+schema: 1
+format: skill
+inputs:
+  # The two skills this video documents live in the upstream Soul-System
+  # checkout (Q23); the manifest hashes the real sources of meaning.
+  - upstream:skills/soul-handoff/SKILL.md
+  - upstream:skills/soul-resume/SKILL.md
+scenes:
+  - id: hook
+    type: custom
+    module: scenes.py
+    name: hook
+    duration: 6.0
+    text:
+      - "Your session ends before the work does."
+      - "/soul-handoff · /soul-resume"
+    timeline:
+      # The kinetic line is ONE statement landing in word-groups — a composite
+      # reveal, declared as one event (the pilot's precedent).
+      - text: "Your session ends before the work does."
+        at: 0.0
+        emphasis: "ends"
+      - text: "/soul-handoff · /soul-resume"
+        at: 2.5
+
+  # One scene on purpose (Q22; craft rule 14): the dead thread, the break
+  # point, and the cursor card persist across all four beats — a scene
+  # boundary would clear them. All prose passes through ONE bottom zone in
+  # strict sequence (draft-3 restructure). The card's field lines are the
+  # handoff skill's own template names, three of its five (abbreviated, not
+  # invented). The three state marks fade entirely at the absorb; their long
+  # pre-fade holds draw three F3 warnings, accepted: they are captions on a
+  # living diagram, not held statements.
+  - id: handoff-resume
+    type: custom
+    module: scenes.py
+    name: handoff_resume
+    duration: 33.0
+    text:
+      - "where we are"
+      - "the plan"
+      - "the next step"
+      - "The next session starts from zero."
+      - "/soul-handoff — run as the session ends"
+      - ".soul/handoff.md"
+      - "WHERE WE ARE"
+      - "NEXT STEP"
+      - "POINTERS"
+      - "/soul-resume — run as the next one starts"
+      - "It continues — nothing re-derived."
+      - "The work survives the session."
+    timeline:
+      # Draft 4: the flush is shown — each state mark lifts off, its chip
+      # flies into the card (fly 1/2/3), and becomes a field line. The
+      # command line narrates the whole flush, so its long window accepts an
+      # F3 warning alongside the three mark-caption ones.
+      - label: "session thread draws"
+        at: 0.0
+        until: 4.5
+      - text: "where we are"
+        at: 1.2
+        until: 13.3
+      - text: "the plan"
+        at: 2.4
+        until: 15.5
+      - text: "the next step"
+        at: 3.7
+        until: 17.7
+      - label: "the light dies"
+        at: 4.9
+        until: 5.7
+      - text: "The next session starts from zero."
+        at: 5.7
+        until: 8.1
+        emphasis: "zero"
+      - text: "/soul-handoff — run as the session ends"
+        at: 9.1
+        until: 20.1
+      - label: "cursor card is written at the break"
+        at: 10.9
+        until: 11.7
+        with: "/soul-handoff — run as the session ends"
+      - text: ".soul/handoff.md"
+        at: 12.2
+      - label: "state flies into the cursor (1)"
+        at: 13.3
+        until: 14.3
+      - text: "WHERE WE ARE"
+        at: 14.3
+      - label: "state flies into the cursor (2)"
+        at: 15.5
+        until: 16.5
+      - text: "NEXT STEP"
+        at: 16.5
+      - label: "state flies into the cursor (3)"
+        at: 17.7
+        until: 18.7
+      - text: "POINTERS"
+        at: 18.7
+      # Resume mirrors handoff: the command line holds while its own motion
+      # runs beneath it (with:) — one heading, described by what it does.
+      - text: "/soul-resume — run as the next one starts"
+        at: 21.1
+        until: 25.2
+      - label: "successor thread draws out of the card"
+        at: 22.3
+        until: 24.3
+        with: "/soul-resume — run as the next one starts"
+      - text: "It continues — nothing re-derived."
+        at: 26.2
+        until: 29.2
+        emphasis: "continues"
+      - text: "The work survives the session."
+        at: 30.2
+        emphasis: "survives"
+
+  - id: outro
+    type: outro
+    text: "Hand it forward."
+    url: "github.com/soul-system-works/Soul-System"
